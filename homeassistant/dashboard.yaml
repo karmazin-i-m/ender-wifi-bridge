@@ -1,0 +1,88 @@
+# Картка принтера: у редакторі дашборда «Додати картку» → «Вручну», і встав усе звідси.
+type: vertical-stack
+cards:
+  - type: tile
+    entity: sensor.printer_state
+    name: Принтер
+    vertical: false
+  - type: conditional
+    conditions:
+      - condition: state
+        entity: sensor.printer_state
+        state: [heating, printing, paused, runout]
+    card:
+      type: vertical-stack
+      cards:
+        - type: entities
+          entities:
+            - entity: sensor.printer_file
+              name: Файл
+            - entity: sensor.printer_progress
+              name: Прогрес
+            - entity: sensor.printer_time_left
+              name: Лишилось
+            - entity: sensor.printer_finishes_at
+              name: Завершиться
+        - type: horizontal-stack
+          cards:
+            - type: button
+              name: Пауза
+              entity: button.printer_pause
+              icon: mdi:pause
+              tap_action:
+                action: perform-action
+                perform_action: button.press
+                target:
+                  entity_id: button.printer_pause
+            - type: button
+              name: Продовжити
+              entity: button.printer_resume
+              icon: mdi:play
+              tap_action:
+                action: perform-action
+                perform_action: button.press
+                target:
+                  entity_id: button.printer_resume
+            - type: button
+              name: Скасувати
+              entity: button.printer_cancel_print
+              icon: mdi:stop
+              tap_action:
+                action: perform-action
+                perform_action: button.press
+                target:
+                  entity_id: button.printer_cancel_print
+                confirmation:
+                  text: Скасувати друк? Продовжити з цього місця вже не вийде.
+  - type: history-graph
+    hours_to_show: 6
+    entities:
+      - entity: sensor.printer_nozzle
+        name: Сопло
+      - entity: sensor.printer_bed
+        name: Стіл
+  - type: markdown
+    title: Журнал друків
+    content: |
+      {% set results = {'finished': '✅', 'cancelled': '✖️ скасовано', 'error': '⚠️ аварія', 'interrupted': '⚡ перервався'} %}
+      {% set prints = state_attr('sensor.printer_last_print', 'prints') or [] %}
+      {% if prints %}
+      | Коли | Файл | Час | |
+      |:--|:--|--:|:--|
+      {% for p in prints[:10] -%}
+      | {{ as_timestamp(p.started) | timestamp_custom('%d.%m %H:%M') }} | {{ p.title or 'без назви' }} | {{ p.minutes // 60 }} год {{ p.minutes % 60 }} хв | {{ results[p.result] }} |
+      {% endfor %}
+      {% else %}
+      Поки порожньо. Перший запис з'явиться після наступного друку.
+      {% endif %}
+  - type: statistics-graph
+    title: Друків за місяць
+    chart_type: bar
+    period: month
+    days_to_show: 365
+    stat_types: [change]
+    entities:
+      - entity: sensor.printer_finished_prints
+        name: Успішні
+      - entity: sensor.printer_failed_prints
+        name: Невдалі

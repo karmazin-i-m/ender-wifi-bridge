@@ -1,0 +1,177 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Підключення до принтера",
+        "description": "Принтер має бути ввімкнений.",
+        "data": {
+          "host": "Адреса"
+        },
+        "data_description": {
+          "host": "IP-адреса ESP32 або esp3d.local"
+        }
+      },
+      "reconfigure": {
+        "title": "Нова адреса принтера",
+        "data": {
+          "host": "Адреса"
+        },
+        "data_description": {
+          "host": "IP-адреса ESP32 або esp3d.local"
+        }
+      },
+      "notify": {
+        "title": "Сповіщення",
+        "data": {
+          "targets": "Телефони",
+          "events": "Про що сповіщати"
+        },
+        "data_description": {
+          "targets": "Усі, куди надсилати. Можна лишити порожнім."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "ESP3D за цією адресою не відповідає. Принтер увімкнений?"
+    },
+    "abort": {
+      "already_configured": "Цей принтер уже додано",
+      "cannot_connect": "ESP3D не відповідає",
+      "reconfigure_successful": "Адресу змінено",
+      "another_device": "За цією адресою інший пристрій"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Сповіщення",
+        "data": {
+          "targets": "Телефони",
+          "events": "Про що сповіщати"
+        },
+        "data_description": {
+          "targets": "Усі, куди надсилати. Можна лишити порожнім."
+        }
+      }
+    }
+  },
+  "selector": {
+    "events": {
+      "options": {
+        "started": "Почався",
+        "paused": "На паузі",
+        "runout": "Закінчився філамент",
+        "finished": "Завершено",
+        "cancelled": "Скасовано",
+        "error": "Аварійна зупинка",
+        "interrupted": "Перервався"
+      }
+    }
+  },
+  "exceptions": {
+    "not_now": {
+      "message": "Зараз принтер цього не може"
+    }
+  },
+  "entity": {
+    "button": {
+      "pause": {
+        "name": "Пауза"
+      },
+      "resume": {
+        "name": "Продовжити"
+      },
+      "cancel": {
+        "name": "Скасувати друк"
+      }
+    },
+    "event": {
+      "print": {
+        "name": "Друк",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "started": "Почався",
+              "paused": "На паузі",
+              "resumed": "Продовжено",
+              "runout": "Закінчився філамент",
+              "finished": "Завершено",
+              "cancelled": "Скасовано",
+              "error": "Аварійна зупинка",
+              "interrupted": "Перервався"
+            }
+          }
+        }
+      }
+    },
+    "sensor": {
+      "state": {
+        "name": "Стан",
+        "state": {
+          "offline": "Вимкнений",
+          "idle": "Готовий",
+          "heating": "Нагрівається",
+          "printing": "Друкує",
+          "paused": "Пауза",
+          "runout": "Закінчився філамент",
+          "error": "Аварійна зупинка"
+        }
+      },
+      "progress": {
+        "name": "Прогрес"
+      },
+      "remaining": {
+        "name": "Лишилось"
+      },
+      "finish": {
+        "name": "Завершиться"
+      },
+      "file": {
+        "name": "Файл"
+      },
+      "nozzle": {
+        "name": "Сопло"
+      },
+      "bed": {
+        "name": "Стіл"
+      },
+      "nozzle_target": {
+        "name": "Ціль сопла"
+      },
+      "bed_target": {
+        "name": "Ціль столу"
+      },
+      "last_print": {
+        "name": "Останній друк",
+        "state_attributes": {
+          "result": {
+            "state": {
+              "finished": "Завершено",
+              "cancelled": "Скасовано",
+              "error": "Аварійна зупинка",
+              "interrupted": "Перервався"
+            }
+          }
+        }
+      },
+      "finished": {
+        "name": "Успішних друків",
+        "unit_of_measurement": "друків"
+      },
+      "failed": {
+        "name": "Невдалих друків",
+        "unit_of_measurement": "друків"
+      },
+      "print_time": {
+        "name": "Час друку"
+      },
+      "counter_prints": {
+        "name": "Лічильник принтера: запуски"
+      },
+      "counter_time": {
+        "name": "Лічильник принтера: час"
+      }
+    }
+  }
+}

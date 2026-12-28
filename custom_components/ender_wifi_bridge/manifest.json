@@ -1,0 +1,13 @@
+{
+  "domain": "ender_wifi_bridge",
+  "name": "Ender WiFi Bridge",
+  "codeowners": ["@karmazin-i-m"],
+  "config_flow": true,
+  "dhcp": [{ "hostname": "esp3d*" }, { "registered_devices": true }],
+  "documentation": "https://github.com/karmazin-i-m/ender-wifi-bridge",
+  "integration_type": "device",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/karmazin-i-m/ender-wifi-bridge/issues",
+  "requirements": [],
+  "version": "1.0.0"
+}

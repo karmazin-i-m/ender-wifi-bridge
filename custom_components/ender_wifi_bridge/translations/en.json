@@ -1,0 +1,177 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "Connect to the printer",
+        "description": "The printer must be powered on.",
+        "data": {
+          "host": "Host"
+        },
+        "data_description": {
+          "host": "IP address of the ESP32, or esp3d.local"
+        }
+      },
+      "reconfigure": {
+        "title": "New printer address",
+        "data": {
+          "host": "Host"
+        },
+        "data_description": {
+          "host": "IP address of the ESP32, or esp3d.local"
+        }
+      },
+      "notify": {
+        "title": "Notifications",
+        "data": {
+          "targets": "Phones",
+          "events": "What to notify about"
+        },
+        "data_description": {
+          "targets": "Everyone who should get notifications. May be left empty."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "No ESP3D answers at this address. Is the printer on?"
+    },
+    "abort": {
+      "already_configured": "This printer is already configured",
+      "cannot_connect": "ESP3D does not answer",
+      "reconfigure_successful": "The address was changed",
+      "another_device": "Another device answers at this address"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Notifications",
+        "data": {
+          "targets": "Phones",
+          "events": "What to notify about"
+        },
+        "data_description": {
+          "targets": "Everyone who should get notifications. May be left empty."
+        }
+      }
+    }
+  },
+  "selector": {
+    "events": {
+      "options": {
+        "started": "Started",
+        "paused": "Paused",
+        "runout": "Out of filament",
+        "finished": "Finished",
+        "cancelled": "Cancelled",
+        "error": "Printer halted",
+        "interrupted": "Interrupted"
+      }
+    }
+  },
+  "exceptions": {
+    "not_now": {
+      "message": "The printer cannot do this right now"
+    }
+  },
+  "entity": {
+    "button": {
+      "pause": {
+        "name": "Pause"
+      },
+      "resume": {
+        "name": "Resume"
+      },
+      "cancel": {
+        "name": "Cancel print"
+      }
+    },
+    "event": {
+      "print": {
+        "name": "Print",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "started": "Started",
+              "paused": "Paused",
+              "resumed": "Resumed",
+              "runout": "Out of filament",
+              "finished": "Finished",
+              "cancelled": "Cancelled",
+              "error": "Printer halted",
+              "interrupted": "Interrupted"
+            }
+          }
+        }
+      }
+    },
+    "sensor": {
+      "state": {
+        "name": "State",
+        "state": {
+          "offline": "Off",
+          "idle": "Idle",
+          "heating": "Heating",
+          "printing": "Printing",
+          "paused": "Paused",
+          "runout": "Out of filament",
+          "error": "Halted"
+        }
+      },
+      "progress": {
+        "name": "Progress"
+      },
+      "remaining": {
+        "name": "Time left"
+      },
+      "finish": {
+        "name": "Finishes at"
+      },
+      "file": {
+        "name": "File"
+      },
+      "nozzle": {
+        "name": "Nozzle"
+      },
+      "bed": {
+        "name": "Bed"
+      },
+      "nozzle_target": {
+        "name": "Nozzle target"
+      },
+      "bed_target": {
+        "name": "Bed target"
+      },
+      "last_print": {
+        "name": "Last print",
+        "state_attributes": {
+          "result": {
+            "state": {
+              "finished": "Finished",
+              "cancelled": "Cancelled",
+              "error": "Printer halted",
+              "interrupted": "Interrupted"
+            }
+          }
+        }
+      },
+      "finished": {
+        "name": "Finished prints",
+        "unit_of_measurement": "prints"
+      },
+      "failed": {
+        "name": "Failed prints",
+        "unit_of_measurement": "prints"
+      },
+      "print_time": {
+        "name": "Print time"
+      },
+      "counter_prints": {
+        "name": "Printer counter: starts"
+      },
+      "counter_time": {
+        "name": "Printer counter: time"
+      }
+    }
+  }
+}

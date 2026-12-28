@@ -1,0 +1,37 @@
+{
+  "entity": {
+    "button": {
+      "pause": { "default": "mdi:pause" },
+      "resume": { "default": "mdi:play" },
+      "cancel": { "default": "mdi:stop" }
+    },
+    "event": { "print": { "default": "mdi:printer-3d" } },
+    "sensor": {
+      "state": {
+        "default": "mdi:printer-3d",
+        "state": {
+          "offline": "mdi:printer-3d-off",
+          "printing": "mdi:printer-3d-nozzle",
+          "heating": "mdi:printer-3d-nozzle-heat",
+          "paused": "mdi:pause-circle",
+          "runout": "mdi:printer-3d-nozzle-alert",
+          "error": "mdi:alert-octagon"
+        }
+      },
+      "progress": { "default": "mdi:progress-clock" },
+      "remaining": { "default": "mdi:timer-sand" },
+      "finish": { "default": "mdi:clock-check-outline" },
+      "file": { "default": "mdi:file-cad-box" },
+      "nozzle": { "default": "mdi:printer-3d-nozzle-heat" },
+      "nozzle_target": { "default": "mdi:thermometer-chevron-up" },
+      "bed": { "default": "mdi:radiator" },
+      "bed_target": { "default": "mdi:thermometer-chevron-up" },
+      "last_print": { "default": "mdi:history" },
+      "finished": { "default": "mdi:check-circle-outline" },
+      "failed": { "default": "mdi:close-circle-outline" },
+      "print_time": { "default": "mdi:timer-outline" },
+      "counter_prints": { "default": "mdi:counter" },
+      "counter_time": { "default": "mdi:counter" }
+    }
+  }
+}
