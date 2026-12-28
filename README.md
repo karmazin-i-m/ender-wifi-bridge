@@ -11,6 +11,7 @@ Wi-Fi керування принтером Ender 3 V2 Max NEO з платою B
 | `firmware/printer-20260106.bin` | прошивка принтера: Professional Firmware 20260106 з увімкненим портом TFT |
 | `build.sh`, `build-printer.sh` | повторна збірка |
 | `printer/tune.py` | підібрані для цього принтера значення |
+| [`printer/README.md`](printer/README.md) | опис принтера, прошивки й усіх змінених параметрів |
 | `homeassistant/` | стан принтера й кнопки для Home Assistant |
 | `esp3d/skr-mini-e3.patch` | зміни відносно стандартного ESP3D |
 
