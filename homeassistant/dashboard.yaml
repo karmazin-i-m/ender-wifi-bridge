@@ -1,88 +1,261 @@
-# Картка принтера: у редакторі дашборда «Додати картку» → «Вручну», і встав усе звідси.
-type: vertical-stack
-cards:
-  - type: tile
-    entity: sensor.printer_state
-    name: Принтер
-    vertical: false
-  - type: conditional
-    conditions:
-      - condition: state
-        entity: sensor.printer_state
-        state: [heating, printing, paused, runout]
-    card:
-      type: vertical-stack
-      cards:
-        - type: entities
-          entities:
-            - entity: sensor.printer_file
-              name: Файл
-            - entity: sensor.printer_progress
-              name: Прогрес
-            - entity: sensor.printer_time_left
-              name: Лишилось
-            - entity: sensor.printer_finishes_at
-              name: Завершиться
-        - type: horizontal-stack
-          cards:
-            - type: button
-              name: Пауза
-              entity: button.printer_pause
-              icon: mdi:pause
-              tap_action:
-                action: perform-action
-                perform_action: button.press
-                target:
-                  entity_id: button.printer_pause
-            - type: button
-              name: Продовжити
-              entity: button.printer_resume
-              icon: mdi:play
-              tap_action:
-                action: perform-action
-                perform_action: button.press
-                target:
-                  entity_id: button.printer_resume
-            - type: button
-              name: Скасувати
-              entity: button.printer_cancel_print
-              icon: mdi:stop
-              tap_action:
-                action: perform-action
-                perform_action: button.press
-                target:
-                  entity_id: button.printer_cancel_print
-                confirmation:
-                  text: Скасувати друк? Продовжити з цього місця вже не вийде.
-  - type: history-graph
-    hours_to_show: 6
-    entities:
-      - entity: sensor.printer_nozzle
-        name: Сопло
-      - entity: sensor.printer_bed
-        name: Стіл
-  - type: markdown
-    title: Журнал друків
-    content: |
-      {% set results = {'finished': '✅', 'cancelled': '✖️ скасовано', 'error': '⚠️ аварія', 'interrupted': '⚡ перервався'} %}
-      {% set prints = state_attr('sensor.printer_last_print', 'prints') or [] %}
-      {% if prints %}
-      | Коли | Файл | Час | |
-      |:--|:--|--:|:--|
-      {% for p in prints[:10] -%}
-      | {{ as_timestamp(p.started) | timestamp_custom('%d.%m %H:%M') }} | {{ p.title or 'без назви' }} | {{ p.minutes // 60 }} год {{ p.minutes % 60 }} хв | {{ results[p.result] }} |
-      {% endfor %}
-      {% else %}
-      Поки порожньо. Перший запис з'явиться після наступного друку.
-      {% endif %}
-  - type: statistics-graph
-    title: Друків за місяць
-    chart_type: bar
-    period: month
-    days_to_show: 365
-    stat_types: [change]
-    entities:
-      - entity: sensor.printer_finished_prints
-        name: Успішні
-      - entity: sensor.printer_failed_prints
-        name: Невдалі
+# Окремий дашборд принтера. Створи порожній дашборд з адресою printer-3d, відкрий його
+# «Редактор конфігурації» і встав усе звідси.
+title: 3D-принтер
+views:
+  - title: Друк
+    path: druk
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Зараз
+            icon: mdi:printer-3d-nozzle
+          - type: tile
+            entity: sensor.printer_state
+            name: Стан
+            icon: mdi:printer-3d
+            grid_options: {columns: full}
+          - type: markdown
+            content: >-
+              Принтер вимкнений або без мережі. Щойно він з'явиться, дані повернуться самі.
+            visibility:
+              - {condition: state, entity: sensor.printer_state, state: offline}
+          - type: markdown
+            content: >-
+              **Закінчився філамент.** Заправ новий і продовж друк на самому принтері:
+              звідси цього зробити не можна, бо хтось має перевірити, що пластик пішов.
+            visibility:
+              - {condition: state, entity: sensor.printer_state, state: runout}
+          - type: markdown
+            content: >-
+              **Принтер аварійно зупинився.** Подивись, що на його екрані, а тоді вимкни
+              й увімкни живлення.
+            visibility:
+              - {condition: state, entity: sensor.printer_state, state: error}
+          - type: tile
+            entity: sensor.printer_file
+            name: Файл
+            icon: mdi:file-outline
+            grid_options: {columns: full}
+            visibility: &job
+              - condition: state
+                entity: sensor.printer_state
+                state: [heating, printing, paused, runout]
+          - type: tile
+            entity: sensor.printer_progress
+            name: Прогрес
+            icon: mdi:progress-clock
+            grid_options: {columns: full}
+            features:
+              - type: bar-gauge
+            visibility: *job
+          - type: entities
+            grid_options: {columns: full}
+            entities:
+              - {entity: sensor.printer_time_left, name: Лишилось}
+              - {entity: sensor.printer_finishes_at, name: Завершиться, format: time}
+            visibility: *job
+          - type: button
+            entity: button.printer_pause
+            name: Пауза
+            icon: mdi:pause
+            grid_options: {columns: 6, rows: 2}
+            tap_action:
+              action: perform-action
+              perform_action: button.press
+              target: {entity_id: button.printer_pause}
+            visibility:
+              - {condition: state, entity: button.printer_pause, state_not: unavailable}
+          - type: button
+            entity: button.printer_resume
+            name: Продовжити
+            icon: mdi:play
+            grid_options: {columns: 6, rows: 2}
+            tap_action:
+              action: perform-action
+              perform_action: button.press
+              target: {entity_id: button.printer_resume}
+            visibility:
+              - {condition: state, entity: button.printer_resume, state_not: unavailable}
+          - type: button
+            entity: button.printer_cancel_print
+            name: Зупинити
+            icon: mdi:stop
+            grid_options: {columns: 6, rows: 2}
+            tap_action:
+              action: perform-action
+              perform_action: button.press
+              target: {entity_id: button.printer_cancel_print}
+              confirmation:
+                title: Зупинити друк?
+                text: Продовжити з цього місця вже не вийде.
+                confirm_text: Зупинити
+                dismiss_text: Не зупиняти
+            visibility:
+              - {condition: state, entity: button.printer_cancel_print, state_not: unavailable}
+          - type: tile
+            entity: sensor.printer_last_print
+            name: Останній друк
+            icon: mdi:cube-outline
+            state_content: [state, result]
+            grid_options: {columns: full}
+            visibility:
+              - condition: state
+                entity: sensor.printer_state
+                state_not: [heating, printing, paused, runout]
+              - {condition: state, entity: sensor.printer_last_print, state_not: [unknown, unavailable]}
+      - type: grid
+        cards:
+          - type: heading
+            heading: Температура
+            icon: mdi:thermometer
+          - type: tile
+            entity: sensor.printer_nozzle
+            name: Сопло
+            icon: mdi:printer-3d-nozzle-heat
+            visibility: &online
+              - {condition: state, entity: sensor.printer_state, state_not: [offline, unavailable, unknown]}
+          - type: tile
+            entity: sensor.printer_nozzle_target
+            name: Ціль сопла
+            icon: mdi:target
+            visibility: *online
+          - type: tile
+            entity: sensor.printer_bed
+            name: Стіл
+            icon: mdi:radiator
+            visibility: *online
+          - type: tile
+            entity: sensor.printer_bed_target
+            name: Ціль столу
+            icon: mdi:target
+            visibility: *online
+          - type: history-graph
+            title: За 6 годин
+            hours_to_show: 6
+            grid_options: {columns: full}
+            entities:
+              - {entity: sensor.printer_nozzle, name: Сопло}
+              - {entity: sensor.printer_nozzle_target, name: Ціль сопла}
+              - {entity: sensor.printer_bed, name: Стіл}
+              - {entity: sensor.printer_bed_target, name: Ціль столу}
+
+  - title: Журнал
+    path: zhurnal
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Останні друки
+            icon: mdi:format-list-bulleted
+          - type: markdown
+            grid_options: {columns: full}
+            content: |
+              {% set results = {'finished': '✅', 'cancelled': '✖️ скасовано', 'error': '⚠️ аварія', 'interrupted': '⚡ перервався'} %}
+              {% set prints = state_attr('sensor.printer_last_print', 'prints') or [] %}
+              {% if prints %}
+              | Коли | Файл | Час | |
+              |:--|:--|--:|:--|
+              {% for p in prints -%}
+              | {{ as_timestamp(p.started) | timestamp_custom('%d.%m %H:%M') }} | {{ p.title or 'без назви' }} | {{ p.minutes // 60 }} год {{ p.minutes % 60 }} хв | {{ results[p.result] }} |
+              {% endfor %}
+              {% else %}
+              Поки порожньо. Перший запис з'явиться після наступного друку.
+              {% endif %}
+          - type: logbook
+            title: Події за тиждень
+            hours_to_show: 168
+            grid_options: {columns: full, rows: 6}
+            target:
+              entity_id: [event.printer_print]
+      - type: grid
+        cards:
+          - type: heading
+            heading: Статистика
+            icon: mdi:chart-bar
+          - type: tile
+            entity: sensor.printer_finished_prints
+            name: Успішних
+            icon: mdi:check-circle-outline
+          - type: tile
+            entity: sensor.printer_failed_prints
+            name: Невдалих
+            icon: mdi:close-circle-outline
+          - type: tile
+            entity: sensor.printer_print_time
+            name: Час друку
+            icon: mdi:timer-outline
+            grid_options: {columns: full}
+          - type: statistics-graph
+            title: Друків за місяць
+            grid_options: {columns: full}
+            chart_type: bar
+            period: month
+            days_to_show: 365
+            stat_types: [change]
+            entities:
+              - {entity: sensor.printer_finished_prints, name: Успішні}
+              - {entity: sensor.printer_failed_prints, name: Невдалі}
+          - type: statistics-graph
+            title: Годин друку за місяць
+            grid_options: {columns: full}
+            chart_type: bar
+            period: month
+            days_to_show: 365
+            stat_types: [change]
+            hide_legend: true
+            entities:
+              - {entity: sensor.printer_print_time, name: Години}
+
+  - title: Налаштування
+    path: nalashtuvannia
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Налаштування
+            icon: mdi:tune
+          - type: button
+            name: Телефони й сповіщення
+            icon: mdi:bell-cog-outline
+            show_state: false
+            grid_options: {columns: full, rows: 2}
+            tap_action:
+              action: navigate
+              navigation_path: /config/integrations/integration/ender_wifi_bridge
+          - type: markdown
+            grid_options: {columns: full}
+            content: >-
+              Там натисни на шестерню біля «Принтер» і вибери, на які телефони й про що сповіщати.
+              Відкрити цю сторінку може лише адміністратор.
+
+
+              Рух осей, нагрів, швидкість і файли на картці є на
+              [сторінці принтера]({{ device_attr('sensor.printer_state', 'configuration_url') }}).
+              Вона відкривається тільки з домашньої мережі й коли принтер увімкнений.
+      - type: grid
+        cards:
+          - type: heading
+            heading: Лічильники принтера
+            icon: mdi:counter
+          - type: tile
+            entity: sensor.printer_printer_counter_starts
+            name: Запуски
+            icon: mdi:counter
+            visibility: *online
+          - type: tile
+            entity: sensor.printer_printer_counter_time
+            name: Час роботи
+            icon: mdi:timer-sand
+            visibility: *online
+          - type: markdown
+            grid_options: {columns: full}
+            content: >-
+              Їх веде сам принтер, і вони приблизні: друком він вважає й звичайний прогрів.
+              Точна статистика на вкладці «Журнал», вона рахується з дня, коли додано інтеграцію.

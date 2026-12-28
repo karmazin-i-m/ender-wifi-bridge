@@ -7,14 +7,15 @@ Wi-Fi керування принтером Ender 3 V2 Max NEO з платою B
 |---|---|
 | `firmware/esp3d-full.bin` | повний образ для ESP32: ESP3D 3.1.3 і вебінтерфейс |
 | `firmware/esp3d-app.bin` | лише програма, для оновлення через браузер |
-| `firmware/index.html.gz` | вебінтерфейс окремо, запасний варіант |
+| `firmware/index.html.gz` | стандартний вебінтерфейс ESP3D, щоб повернути його замість нової сторінки |
 | `firmware/printer-20260106.bin` | прошивка принтера: Professional Firmware 20260106 з увімкненим портом TFT |
 | `build.sh`, `build-printer.sh` | повторна збірка |
 | `printer/tune.py` | підібрані для цього принтера значення |
 | [`printer/README.md`](printer/README.md) | опис принтера, прошивки й усіх змінених параметрів |
 | `custom_components/ender_wifi_bridge/` | інтеграція для Home Assistant |
-| `homeassistant/dashboard.yaml` | картка для дашборда |
-| `webui/`, `firmware/ui.html.gz` | нова сторінка керування: `webui/build.py` збирає її в один файл. На ESP32 ще не встановлена |
+| `homeassistant/card.yaml` | невелика картка для головного дашборда |
+| `homeassistant/dashboard.yaml` | окремий дашборд принтера: друк, журнал, налаштування |
+| `webui/`, `firmware/ui.html.gz` | нова сторінка керування: `webui/build.py` збирає її в один файл. На ESP32 лежить як `index.html.gz` |
 | `esp3d/skr-mini-e3.patch` | зміни відносно стандартного ESP3D |
 
 ## 1. Прошити ESP32
@@ -107,7 +108,8 @@ M306 P40 C14.84 R0.1929 A0.1135 F0.1294
 2. Перезапусти HA.
 3. Увімкни принтер. «Налаштування» → «Пристрої та служби» → «Додати інтеграцію» → Ender WiFi Bridge, адреса `esp3d.local` або IP. HA може знайти ESP32 і сам.
 4. Вибери телефони й події для сповіщень. Змінити їх можна потім у налаштуваннях інтеграції.
-5. Картка для дашборда лежить у [`homeassistant/dashboard.yaml`](homeassistant/dashboard.yaml).
+5. Окремий дашборд лежить у [`homeassistant/dashboard.yaml`](homeassistant/dashboard.yaml), а невелика картка
+   для головного, яка його відкриває, у [`homeassistant/card.yaml`](homeassistant/card.yaml).
 
 **Що з'явиться**
 

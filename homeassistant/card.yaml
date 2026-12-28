@@ -1,0 +1,92 @@
+# Невелика картка для головного дашборда: «Додати картку» → «Вручну», і встав усе звідси.
+# Поза друком це одна плитка. Натискання на неї відкриває дашборд принтера (dashboard.yaml).
+type: vertical-stack
+cards:
+  - type: tile
+    entity: sensor.printer_state
+    name: 3D-принтер
+    icon: mdi:printer-3d
+    tap_action: &open
+      action: navigate
+      navigation_path: /printer-3d
+  - type: conditional
+    conditions: &job
+      - condition: state
+        entity: sensor.printer_state
+        state: [heating, printing, paused, runout]
+    card:
+      type: tile
+      entity: sensor.printer_progress
+      name: Прогрес
+      icon: mdi:progress-clock
+      tap_action: *open
+      features:
+        - type: bar-gauge
+  - type: conditional
+    conditions: *job
+    card:
+      type: entities
+      entities:
+        - entity: sensor.printer_file
+          name: Файл
+          icon: mdi:file-outline
+        - entity: sensor.printer_time_left
+          name: Лишилось
+        - entity: sensor.printer_finishes_at
+          name: Завершиться
+          format: time
+  - type: horizontal-stack
+    cards:
+      - type: conditional
+        conditions:
+          - condition: state
+            entity: button.printer_pause
+            state_not: unavailable
+        card:
+          type: button
+          entity: button.printer_pause
+          name: Пауза
+          icon: mdi:pause
+          icon_height: 28px
+          tap_action:
+            action: perform-action
+            perform_action: button.press
+            target:
+              entity_id: button.printer_pause
+      - type: conditional
+        conditions:
+          - condition: state
+            entity: button.printer_resume
+            state_not: unavailable
+        card:
+          type: button
+          entity: button.printer_resume
+          name: Продовжити
+          icon: mdi:play
+          icon_height: 28px
+          tap_action:
+            action: perform-action
+            perform_action: button.press
+            target:
+              entity_id: button.printer_resume
+      - type: conditional
+        conditions:
+          - condition: state
+            entity: button.printer_cancel_print
+            state_not: unavailable
+        card:
+          type: button
+          entity: button.printer_cancel_print
+          name: Зупинити
+          icon: mdi:stop
+          icon_height: 28px
+          tap_action:
+            action: perform-action
+            perform_action: button.press
+            target:
+              entity_id: button.printer_cancel_print
+            confirmation:
+              title: Зупинити друк?
+              text: Продовжити з цього місця вже не вийде.
+              confirm_text: Зупинити
+              dismiss_text: Не зупиняти

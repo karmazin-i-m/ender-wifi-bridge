@@ -146,10 +146,12 @@ async def main():
     check("про скасування не сповіщає", len(printer.pushes) == 1)
 
     # картка з репозиторію
-    text = (ROOT / "homeassistant/dashboard.yaml").read_text()
-    used = set(re.findall(r"(?:sensor|button)\.printer_\w+", text))
-    check("усі сутності картки існують", all(hass.states.get(e) for e in used), {e for e in used if not hass.states.get(e)})
-    journal = next(c for c in yaml.safe_load(text)["cards"] if c["type"] == "markdown")["content"]
+    card, dashboard = ((ROOT / f"homeassistant/{n}.yaml").read_text() for n in ("card", "dashboard"))
+    used = [set(re.findall(r"(?:sensor|button|event)\.printer_\w+", text)) for text in (card, dashboard)]
+    check("картка бере лише наявні сутності", used[0] <= set(names), used[0] - set(names))
+    check("на дашборді є всі сутності", used[1] == set(names), used[1] ^ set(names))
+    cards = [c for v in yaml.safe_load(dashboard)["views"] for s in v["sections"] for c in s["cards"]]
+    journal = next(c["content"] for c in cards if "last_print" in c.get("content", ""))
     shown = Template(journal, hass).async_render()
     check("журнал у картці", shown.count("\n| ") == 2 and "| lamp |" in shown and "скасовано" in shown, shown)
     print("      " + shown.strip().replace("\n", "\n      "))
