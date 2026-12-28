@@ -1,0 +1,47 @@
+diff --git a/esp3d/configuration.h b/esp3d/configuration.h
+index 12948a5..0498f0e 100644
+--- a/esp3d/configuration.h
++++ b/esp3d/configuration.h
+@@ -71,7 +71,11 @@
+  * USE_SERIAL_2 //for ESP32 Only
+  */
+ // Main serial port
+-#define ESP_SERIAL_OUTPUT USE_SERIAL_0
++#define ESP_SERIAL_OUTPUT USE_SERIAL_2
++// SKR Mini E3 V3.0, TFT header: board TX2 -> ESP RX, board RX2 -> ESP TX.
++// On ESP32-WROVER GPIO16/17 belong to PSRAM: use other pins, e.g. 25/26.
++#define ESP_RX_PIN 16
++#define ESP_TX_PIN 17
+ 
+ 
+ /* Optional Output 
+@@ -108,7 +112,7 @@
+  * SMOOTHIEWARE
+  * REPETIER
+  */
+-#define DEFAULT_FW UNKNOWN_FW
++#define DEFAULT_FW MARLIN
+ 
+ /************************************
+  *
+@@ -184,7 +188,7 @@
+ /* Use telnet server
+  * Enable telnet light (raw tcp) communications
+  */
+-//#define TELNET_FEATURE
++#define TELNET_FEATURE
+ 
+ /* Disable telnet welcome message
+  */
+diff --git a/platformio.ini b/platformio.ini
+index 9ab2b28..fec4c86 100644
+--- a/platformio.ini
++++ b/platformio.ini
+@@ -36,6 +36,7 @@ monitor_filters = send_on_enter, direct, esp32_exception_decoder
+ ;board_build.partitions = default_16MB.csv
+ ; None
+ build_flags =   -DCORE_DEBUG_LEVEL=0
++board_build.filesystem = littlefs
+ board_build.partitions = min_spiffs.csv
+ upload_speed = 460800
+ extra_scripts = pre:platformIO/extra_script.py
