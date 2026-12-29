@@ -11,7 +11,9 @@ from typing import Any
 from homeassistant.components.sensor import (
     SensorDeviceClass, SensorEntity, SensorEntityDescription, SensorStateClass,
 )
-from homeassistant.const import EntityCategory, PERCENTAGE, UnitOfTemperature, UnitOfTime
+from homeassistant.const import (
+    EntityCategory, PERCENTAGE, UnitOfLength, UnitOfTemperature, UnitOfTime,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
@@ -43,6 +45,13 @@ def _temperature(key: str) -> BridgeSensorDescription:
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
         state_class=SensorStateClass.MEASUREMENT,
         value=lambda b: _whole(getattr(b.printer, key)),
+    )
+
+
+def _setting(key: str, digits: int, **more: Any) -> BridgeSensorDescription:
+    return BridgeSensorDescription(
+        key=key, entity_category=EntityCategory.DIAGNOSTIC, suggested_display_precision=digits,
+        value=lambda b: b.printer.settings.get(key), **more,
     )
 
 
@@ -92,6 +101,13 @@ SENSORS = (
         device_class=SensorDeviceClass.DURATION, native_unit_of_measurement=UnitOfTime.HOURS,
         value=lambda b: _whole(b.printer.print_time and b.printer.print_time / 3600),
     ),
+    # Калібрування: лише показуємо, бо міняти його треба біля принтера
+    _setting(
+        "z_offset", 2, device_class=SensorDeviceClass.DISTANCE,
+        native_unit_of_measurement=UnitOfLength.MILLIMETERS,
+    ),
+    _setting("e_steps", 2, state_class=SensorStateClass.MEASUREMENT),
+    _setting("linear_advance", 3, state_class=SensorStateClass.MEASUREMENT),
 )
 
 
@@ -104,6 +120,7 @@ async def async_setup_entry(
         *(BridgeSensor(bridge, description) for description in SENSORS),
         FinishSensor(bridge, "finish"),
         LastPrintSensor(bridge, "last_print"),
+        FirmwareSensor(bridge, "firmware"),
     ])
 
 
@@ -173,3 +190,25 @@ class LastPrintSensor(BridgeEntity, SensorEntity):
             for p in self.bridge.prints[:SHOWN]
         ]
         return ({k: v for k, v in shown[0].items() if k != "title"} if shown else {}) | {"prints": shown}
+
+
+class FirmwareSensor(BridgeEntity, SensorEntity):
+    """Версія прошивки, а в атрибуті дата збірки: за нею видно, чи прошивка справді оновилась."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    @property
+    def available(self) -> bool:
+        """Прошивка відома, відколи принтер хоч раз був без діла."""
+        return self.bridge.printer.firmware is not None
+
+    @property
+    def native_value(self) -> str:
+        """Назва й версія."""
+        return self.bridge.printer.firmware[0]
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Без зайвого: у відповіді M115 є ще й номер плати."""
+        firmware = self.bridge.printer.firmware
+        return {"built": firmware[1]} if firmware else {}

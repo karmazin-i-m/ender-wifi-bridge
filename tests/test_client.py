@@ -4,11 +4,14 @@ import importlib.util
 from pathlib import Path
 import sys
 import unittest
+from unittest import mock
 
 PATH = Path(__file__).parents[1] / "custom_components/ender_wifi_bridge/client.py"
 spec = importlib.util.spec_from_file_location("bridge_client", PATH)
 client = sys.modules["bridge_client"] = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(client)
+sys.path.insert(0, str(Path(__file__).parent))
+import mock_printer  # noqa: E402
 
 HOT = "T:210.00 /210.00 B:60.00 /60.00 @:0 B@:0"
 COLD = "ok T:24.10 /0.00 B:22.00 /0.00 @:0 B@:0"
@@ -55,7 +58,91 @@ class Case(unittest.TestCase):
 
     def test_connecting_only_reads(self):
         sent = " ".join(" ".join(r) for r in self.p.requests)
-        self.assertEqual(sent, "M155 S2 M27 S3 M105 M27 M31 M27 C M78")
+        self.assertEqual(sent, "M155 S2 M27 S3 M105 M27 M31 M27 C M78 M220 M221 M851 M92 M900")
+        self.p.requests = []
+        self.feed("Not SD printing", "Not SD printing")
+        self.assertEqual(self.p.requests, [["M115"]])
+
+    def test_version_waits_for_idle(self):
+        self.p.requests = []
+        self.feed("SD printing byte 500/1000", HOT, NAME)
+        self.assertNotIn(["M115"], self.p.requests)
+        self.feed("Done printing file", "Not SD printing")
+        self.assertIn(["M115"], self.p.requests)
+
+    def test_settings(self):
+        self.feed("FR:95%", "echo:E0 Flow: 98%", "M851 X-40.00 Y-12.00 Z-1.40 ; (mm)",
+                  "M92 X80.00 Y80.00 Z400.00 E98.40", "echo:Advance K=0.05")
+        self.assertEqual(self.p.settings, {"speed": 95, "flow": 98, "z_offset": -1.4, "e_steps": 98.4, "linear_advance": 0.05})
+        self.feed(mock_printer.FIRMWARE)
+        self.assertEqual(self.p.firmware, ("Marlin 2.1.4 MRiscoC", "2026-12-27"))
+        self.feed("FIRMWARE_NAME:Marlin bugfix-2.1.x (Jan  5 2026 01:02:03) SOURCE_CODE_URL:x")
+        self.assertEqual(self.p.firmware, ("Marlin bugfix-2.1.x", "2026-01-05"))
+        self.p.link(False, self.now)
+        self.p.link(True, self.now)
+        self.assertEqual(self.p.settings, {})  # швидкість могла скинутись разом із живленням
+
+    def tunable(self):
+        with mock.patch.object(client.time, "time", lambda: self.now):
+            return self.p.can_tune
+
+    def test_tuning_only_while_printing(self):
+        self.feed(COLD, "Not SD printing")
+        self.assertFalse(self.tunable())
+        self.begin()
+        self.assertTrue(self.tunable())
+        self.feed("T:150.00 /210.00 B:60.00 /60.00 @:0 B@:0")  # прогрів перед друком
+        self.assertEqual((self.state(), self.tunable()), ("heating", False))
+        self.feed(HOT, "//action:paused")
+        self.assertFalse(self.tunable())
+        self.feed("//action:resumed", HOT)
+        self.assertTrue(self.tunable())
+        self.feed("T:209.00 /0.00 B:60.00 /0.00 @:0 B@:0")  # файл уже вимкнув нагрів
+        self.assertEqual((self.state(), self.tunable()), ("printing", False))
+        self.feed(HOT, "Not SD printing")
+        self.assertFalse(self.tunable())
+
+    def test_stored_job_is_not_printing_yet(self):
+        self.begin()
+        self.p.link(False, self.now)
+        self.assertFalse(self.tunable())
+        self.p.link(True, self.now)
+        self.feed(HOT)  # друк ще лише на диску, принтер його не підтвердив
+        self.assertEqual((self.state(), self.tunable()), ("printing", False))
+
+    def tune(self, *args):
+        with mock.patch.object(client.time, "time", lambda: self.now):
+            return self.p.tune(*args)
+
+    def test_late_heat_is_switched_off(self):
+        self.begin()
+        self.assertEqual(self.tune("nozzle_target", 225), ["M104 S225", "M105"])
+        self.assertEqual(self.tune("speed", 90), ["M220 S90", "M220"])
+        self.feed("T:210.00 /225.00 B:60.00 /60.00 @:0 B@:0", "//action:cancel")
+        self.p.requests = []
+        self.feed("T:220.00 /0.00 B:60.00 /0.00 @:0 B@:0")
+        self.assertEqual(self.p.requests, [])  # підтвердилось ще під час друку, далі вимикає файл
+        self.begin()
+        self.tune("bed_target", 70)
+        self.feed("//action:cancel")
+        self.p.requests = []
+        self.feed("T:210.00 /0.00 B:60.00 /0.00 @:0 B@:0", "T:209.00 /0.00 B:60.00 /70.00 @:0 B@:0")
+        self.assertEqual(self.p.requests, [["M140 S0"]])
+        self.feed("T:208.00 /0.00 B:60.00 /70.00 @:0 B@:0")
+        self.assertEqual(self.p.requests, [["M140 S0"]])
+
+    def test_later_heating_is_not_touched(self):
+        for wait, start in ((client.LATE + 5, False), (2, True)):
+            self.begin()
+            self.tune("bed_target", 70)
+            self.feed("//action:cancel", "T:209.00 /0.00 B:60.00 /0.00 @:0 B@:0")
+            self.now += wait
+            if start:  # одразу почався наступний друк, і він сам гріє стіл
+                self.feed("SD printing byte 1/1000")
+            self.p.requests = []
+            self.feed("T:209.00 /210.00 B:60.00 /70.00 @:0 B@:0")
+            self.assertEqual(self.p.requests, [])
+            self.feed("//action:cancel")
 
     def test_finish_waits_for_done(self):
         self.begin()

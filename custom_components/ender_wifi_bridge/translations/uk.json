@@ -105,6 +105,20 @@
         }
       }
     },
+    "number": {
+      "nozzle_target": {
+        "name": "Ціль сопла"
+      },
+      "bed_target": {
+        "name": "Ціль столу"
+      },
+      "speed": {
+        "name": "Швидкість"
+      },
+      "flow": {
+        "name": "Потік"
+      }
+    },
     "sensor": {
       "state": {
         "name": "Стан",
@@ -171,6 +185,23 @@
       },
       "counter_time": {
         "name": "Лічильник принтера: час"
+      },
+      "z_offset": {
+        "name": "Z-offset"
+      },
+      "e_steps": {
+        "name": "E-steps"
+      },
+      "linear_advance": {
+        "name": "Linear Advance"
+      },
+      "firmware": {
+        "name": "Прошивка",
+        "state_attributes": {
+          "built": {
+            "name": "Зібрано"
+          }
+        }
       }
     }
   }

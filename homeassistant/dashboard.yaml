@@ -219,6 +219,102 @@ views:
       - type: grid
         cards:
           - type: heading
+            heading: Поточний друк
+            icon: mdi:tune-vertical
+          - type: markdown
+            grid_options: {columns: full}
+            content: >-
+              Поки принтер друкує, тут можна міняти температуру, швидкість і потік.
+              Під час прогріву й на паузі це недоступно.
+            visibility:
+              - {condition: state, entity: number.printer_nozzle_target, state: [unavailable, unknown]}
+          - type: tile
+            entity: number.printer_nozzle_target
+            name: Сопло
+            icon: mdi:printer-3d-nozzle-heat
+            grid_options: {columns: full}
+            features:
+              - {type: numeric-input, style: buttons}
+            features_position: inline
+            visibility:
+              - {condition: state, entity: number.printer_nozzle_target, state_not: [unavailable, unknown]}
+          - type: tile
+            entity: number.printer_bed_target
+            name: Стіл
+            icon: mdi:radiator
+            grid_options: {columns: full}
+            features:
+              - {type: numeric-input, style: buttons}
+            features_position: inline
+            visibility:
+              - {condition: state, entity: number.printer_bed_target, state_not: [unavailable, unknown]}
+          - type: tile
+            entity: number.printer_speed
+            name: Швидкість
+            icon: mdi:speedometer
+            grid_options: {columns: full}
+            features:
+              - {type: numeric-input, style: buttons}
+            features_position: inline
+            visibility:
+              - {condition: state, entity: number.printer_speed, state_not: [unavailable, unknown]}
+          - type: tile
+            entity: number.printer_flow
+            name: Потік
+            icon: mdi:water-percent
+            grid_options: {columns: full}
+            features:
+              - {type: numeric-input, style: buttons}
+            features_position: inline
+            visibility:
+              - {condition: state, entity: number.printer_flow, state_not: [unavailable, unknown]}
+          - type: markdown
+            grid_options: {columns: full}
+            content: >-
+              Принтер спершу закінчує вже прийняті рухи, тому зміна може спрацювати не одразу.
+              Температуру потім може змінити й сам файл, наприклад після першого шару.
+
+
+              Швидкість і потік лишаються й для наступного друку, доки принтер не вимкнути.
+            visibility:
+              - {condition: state, entity: number.printer_nozzle_target, state_not: [unavailable, unknown]}
+      - type: grid
+        cards:
+          - type: heading
+            heading: Калібрування
+            icon: mdi:ruler
+          - type: tile
+            entity: sensor.printer_z_offset
+            name: Z-offset
+            icon: mdi:arrow-expand-vertical
+            visibility: *online
+          - type: tile
+            entity: sensor.printer_e_steps
+            name: E-steps
+            icon: mdi:cog-outline
+            visibility: *online
+          - type: tile
+            entity: sensor.printer_linear_advance
+            name: Linear Advance
+            icon: mdi:chart-bell-curve
+            grid_options: {columns: full}
+            visibility: *online
+          - type: tile
+            entity: sensor.printer_firmware
+            name: Прошивка
+            icon: mdi:chip
+            state_content: [state, built]
+            grid_options: {columns: full}
+            visibility:
+              - {condition: state, entity: sensor.printer_firmware, state_not: [unavailable, unknown]}
+          - type: markdown
+            grid_options: {columns: full}
+            content: >-
+              Ці значення видно, коли принтер увімкнений. Міняти їх треба біля нього: на екрані або на
+              [сторінці принтера]({{ device_attr('sensor.printer_state', 'configuration_url') }}).
+      - type: grid
+        cards:
+          - type: heading
             heading: Налаштування
             icon: mdi:tune
           - type: button
@@ -236,7 +332,7 @@ views:
               Відкрити цю сторінку може лише адміністратор.
 
 
-              Рух осей, нагрів, швидкість і файли на картці є на
+              Рух осей, прогрів перед друком і файли на картці є на
               [сторінці принтера]({{ device_attr('sensor.printer_state', 'configuration_url') }}).
               Вона відкривається тільки з домашньої мережі й коли принтер увімкнений.
       - type: grid

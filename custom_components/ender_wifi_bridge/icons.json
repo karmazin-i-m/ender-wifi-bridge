@@ -6,6 +6,12 @@
       "cancel": { "default": "mdi:stop" }
     },
     "event": { "print": { "default": "mdi:printer-3d" } },
+    "number": {
+      "nozzle_target": { "default": "mdi:printer-3d-nozzle-heat" },
+      "bed_target": { "default": "mdi:radiator" },
+      "speed": { "default": "mdi:speedometer" },
+      "flow": { "default": "mdi:water-percent" }
+    },
     "sensor": {
       "state": {
         "default": "mdi:printer-3d",
@@ -31,7 +37,11 @@
       "failed": { "default": "mdi:close-circle-outline" },
       "print_time": { "default": "mdi:timer-outline" },
       "counter_prints": { "default": "mdi:counter" },
-      "counter_time": { "default": "mdi:counter" }
+      "counter_time": { "default": "mdi:counter" },
+      "z_offset": { "default": "mdi:arrow-expand-vertical" },
+      "e_steps": { "default": "mdi:cog-outline" },
+      "linear_advance": { "default": "mdi:chart-bell-curve" },
+      "firmware": { "default": "mdi:chip" }
     }
   }
 }

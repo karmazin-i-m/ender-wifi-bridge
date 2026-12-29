@@ -6,6 +6,18 @@ import re
 from aiohttp import web
 
 MAC = "02:00:00:00:00:01"
+SETTINGS = {  # так відповідає справжній принтер
+    "M220": "FR:{0.speed}%",
+    "M221": "echo:E0 Flow: {0.flow}%",
+    "M851": "  M851 X-40.00 Y-12.00 Z{0.z_offset:.2f} ; (mm)",
+    "M92": "  M92 X80.00 Y80.00 Z400.00 E98.40",
+    "M900": "echo:Advance K={0.advance:.2f}",
+}
+FIRMWARE = (
+    "FIRMWARE_NAME:Marlin 2.1.4 MRiscoC Ender-3 Max Neo, based on bugfix-2.1.x (Dec 27 2026 23:55:24) "
+    "SOURCE_CODE_URL:github.com/mriscoc/Ender3V2S1 PROTOCOL_VERSION:1.0 MACHINE_TYPE:Ender-3 Max Neo "
+    "KINEMATICS:Cartesian EXTRUDER_COUNT:1 UUID:00000000-0000-0000-0000-000000000000"
+)
 
 
 class MockPrinter:
@@ -18,6 +30,8 @@ class MockPrinter:
         self.pos = self.total = 0
         self.paused = self.cooled = False
         self.prints, self.finished, self.timer = 10, 9, 0
+        self.speed = self.flow = 100
+        self.z_offset, self.advance = -1.4, 0.0
 
     async def on(self):
         """Живлення ввімкнено."""
@@ -110,7 +124,18 @@ class MockPrinter:
         elif c == "M524":
             self.file, self.paused = None, False
             await self.say("//action:cancel", "Not SD printing")
-        elif not re.match(r"M155 S2$|M105$|M27 S3$", c):
+        elif m := re.match(r"M(104|140) S(\d+)$", c):
+            self.temps[1 if m[1] == "104" else 3] = float(m[2])
+        elif m := re.match(r"M22([01]) S(\d+)$", c):
+            setattr(self, ("speed", "flow")[int(m[1])], int(m[2]))
+        elif c == "M105":
+            await self.say("ok T:%.2f /%.2f B:%.2f /%.2f @:0 B@:0" % tuple(self.temps))
+            return
+        elif c in SETTINGS:
+            await self.say(SETTINGS[c].format(self))
+        elif c == "M115":
+            await self.say(FIRMWARE, "Cap:SERIAL_XON_XOFF:0", "Cap:EEPROM:1", "area:{full:{min:{x:-24.00,y:-4.00}}}")
+        elif not re.match(r"M155 S2$|M27 S3$", c):
             raise AssertionError(f"несподівана команда {c}")
         await self.say("ok P15 B15")
 

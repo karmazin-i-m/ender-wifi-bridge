@@ -10,6 +10,7 @@ import codecs
 from collections.abc import Callable
 import contextlib
 from dataclasses import asdict, dataclass
+from datetime import datetime
 import logging
 import random
 import re
@@ -26,6 +27,9 @@ DONE_WAIT = 300  # с від кінця файлу до «Done printing file»: 
 AWAY_WAIT = 20  # с на відповідь M78 після повернення зв'язку
 RESUME_WAIT = 240  # с: скільки «Продовжити» може відповідати на запитання про нагріте сопло
 RECONNECT = (3, 5, 10, 20, 30)
+POLL = 60  # с між запитами SETTINGS: їх міняють і екран, і сторінка, і сам файл, а звіту про це нема
+LATE = 180  # с: доки пам'ятаємо, що надісланий нагрів ще міг не виконатись
+NOZZLE_MIN = 180  # °C: холоднішим соплом прошивка не друкує
 
 RE_MARK = re.compile(r"^(~\w{4}):(\d+)$")
 RE_TEMP = re.compile(r"T:(-?[\d.]+) */(-?[\d.]+).*?B:(-?[\d.]+) */(-?[\d.]+)")
@@ -38,6 +42,23 @@ RE_NAME = re.compile(
     r"^(.+?)_(PLA|PETG|ABS|ASA|TPU|PC|PA)[^_]*_((?:\d+d)?(?:\d+h)?(?:\d+m)?(?:\d+s)?)$", re.I
 )
 UNITS = {"d": 86400, "h": 3600, "m": 60, "s": 1}
+
+RE_FIRMWARE = re.compile(r"^FIRMWARE_NAME:(Marlin \S+(?: [A-Z]\w+)?).*?\((\w{3} [\d ]\d \d{4}) [\d:]+\)")
+SETTINGS = ["M220", "M221", "M851", "M92", "M900"]
+RE_SETTINGS = {
+    "speed": re.compile(r"^FR:(\d+)%"),
+    "flow": re.compile(r"E0 Flow: (\d+)%"),
+    "z_offset": re.compile(r"^M851 .*Z(-?[\d.]+)"),
+    "e_steps": re.compile(r"^M92 .*E([\d.]+)"),
+    "linear_advance": re.compile(r"Advance K=([\d.]+)"),
+}
+# Що можна міняти під час друку: чим задати і чим одразу перечитати
+TUNE = {
+    "nozzle_target": ("M104", "M105"),
+    "bed_target": ("M140", "M105"),
+    "speed": ("M220", "M220"),
+    "flow": ("M221", "M221"),
+}
 
 STATES = ["offline", "idle", "heating", "printing", "paused", "runout", "error"]
 RESULTS = ["finished", "cancelled", "error", "interrupted"]
@@ -98,6 +119,8 @@ class Printer:
         self.prints: int | None = None  # лічильники самого принтера (M78)
         self.finished: int | None = None
         self.print_time: int | None = None
+        self.settings: dict[str, float] = {}  # ключі з RE_SETTINGS
+        self.firmware: tuple[str, str] | None = None  # версія й дата збірки
         self.requests: list[list[str]] = []  # що спитати в принтера, забирає Client
         self._cause = ("", 0.0)
         self._error_at = self._linked_at = self._resume_at = 0.0
@@ -106,6 +129,8 @@ class Printer:
         self._away = False  # після підключення ще не знаємо, чи друк той самий
         self._timer = 0
         self._prompt = ""
+        self._greet = False  # версію спитаємо, коли побачимо, що друку нема: відповідь довга
+        self._heating: dict[str, tuple[int, float]] = {}  # надісланий нагрів, ще не підтверджений
 
     # ---- що бачить решта коду
 
@@ -161,12 +186,15 @@ class Printer:
         self._resume_at = 0
         self._away = up
         self.requests = []
+        self.settings = {}  # вимкнений принтер забуває швидкість і потік
+        self._heating = {}
         if up:
             self.hello()
 
     def hello(self) -> None:
         """Вмикає автозвіти й питає, що відбувається. Нічого не рухає й не гріє."""
-        self.requests += [["M155 S2", "M27 S3", "M105", "M27", "M31"], ["M27 C", "M78"]]
+        self._greet = True
+        self.requests += [["M155 S2", "M27 S3", "M105", "M27", "M31"], ["M27 C", "M78"], SETTINGS]
 
     def tick(self, now: float | None = None) -> None:
         """Раз на кілька секунд: те, чого принтер сам не скаже."""
@@ -198,6 +226,7 @@ class Printer:
             self.nozzle, self.nozzle_target, self.bed, self.bed_target = map(float, m.groups())
             if self.error and now - self._error_at > 3:
                 self.error = ""
+            self._heated(now)
         elif m := RE_BYTES.search(text):
             self._printing(int(m[1]), int(m[2]), now)
         elif text.startswith("Not SD printing"):
@@ -206,6 +235,9 @@ class Printer:
                 self._asked = False
             elif not self.job:
                 self._away = False
+                if self._greet:
+                    self._greet = False
+                    self.requests.append(["M115"])
         elif text.startswith("Done printing file"):
             if self.job:
                 self._finish("finished", now)
@@ -229,6 +261,25 @@ class Printer:
             self.error = ""
             self._linked_at = now
             self.hello()
+        elif m := RE_FIRMWARE.match(text):
+            self.firmware = m[1], datetime.strptime(m[2], "%b %d %Y").date().isoformat()
+        else:
+            for key, pattern in RE_SETTINGS.items():
+                if m := pattern.search(text):
+                    self.settings[key] = float(m[1])
+
+    def _heated(self, now: float) -> None:
+        """Команда стоїть у черзі принтера і може виконатись, коли друк уже скінчився.
+
+        Тоді ніхто не вимкнув би нагрів, тож це робимо ми. Підтверджений вчасно вимикає сам файл.
+        """
+        for key, (value, at) in list(self._heating.items()):
+            if now - at > LATE:
+                del self._heating[key]
+            elif getattr(self, key) == value:
+                del self._heating[key]
+                if value and (not self.job or self._ending):
+                    self.requests.append([f"{TUNE[key][0]} S0"])
 
     def _printing(self, position: int, total: int, now: float) -> None:
         if not 0 <= position <= total or not total:  # спотворений рядок не починає друк
@@ -240,6 +291,7 @@ class Printer:
         if not self.job:
             # Приєдналися посеред друку: про початок уже пізно сповіщати
             self.job = Job(started=now, seen=now, announced=self._away)
+            self._heating = {}
             self.paused = self._away = False
             self.requests.append(["M27 C", "M31", "M78"])
         if moving and not self.paused:  # філамент заправили й продовжили, поки зв'язку не було
@@ -383,6 +435,24 @@ class Printer:
         """Є що скасовувати."""
         return self.job is not None and self.state() not in ("offline", "error") and not self._ending
 
+    @property
+    def can_tune(self) -> bool:
+        """Друкує просто зараз. На паузі й під час прогріву черга стоїть, і команда спізнилася б.
+
+        Холодна ціль сопла означає, що файл уже вимкнув нагрів і друк ось-ось скінчиться.
+        """
+        return (
+            self.state() == "printing" and self.total > 0 and not self._ending
+            and self.nozzle_target >= NOZZLE_MIN
+        )
+
+    def tune(self, key: str, value: int) -> list[str]:
+        """Команди, які міняють параметр із TUNE."""
+        command, check = TUNE[key]
+        if check == "M105":
+            self._heating[key] = value, time.time()
+        return [f"{command} S{value}", check]
+
     def resume(self) -> None:
         """M24 на паузі стояв би в черзі, а M108 принтер виконує одразу."""
         self._resume_at = time.time()
@@ -405,6 +475,7 @@ class Client:
         self._marks: dict[int, asyncio.Future[None]] = {}
         self._queue: asyncio.Queue[list[str]] = asyncio.Queue()
         self._urgent: set[asyncio.Task[None]] = set()
+        self._polled = 0.0
 
     async def run(self) -> None:
         """Працює, доки не скасують."""
@@ -473,7 +544,10 @@ class Client:
 
     def _snapshot(self) -> tuple[Any, ...]:
         p = self.printer
-        return p.state(), p.job and p.job.file, p.prints, p.finished, p.can_resume, p.can_cancel
+        return (
+            p.state(), p.job and p.job.file, p.prints, p.finished, p.can_resume, p.can_cancel, p.can_tune,
+            p.nozzle_target, p.bed_target, p.firmware, *p.settings.items(),
+        )
 
     def _drain(self) -> None:
         for lines in self.printer.requests:
@@ -506,6 +580,12 @@ class Client:
             except Exception:
                 _LOGGER.exception("Збій обліку друку")
             self._drain()
+            if (
+                self.printer.can_tune and time.time() - self._polled > POLL
+                and self._queue.empty() and not self._marks  # попереднє запитання вже має відповідь
+            ):
+                self._polled = time.time()
+                self._queue.put_nowait(SETTINGS)
             if time.time() - self.printer.last > 15 and not self.printer.error:
                 await self._send(["M155 S2", "M27 S3", "M105"])
             self.on_update(self._snapshot() != before)
@@ -527,6 +607,11 @@ class Client:
             self.printer.resume()
             self._drain()
             self.on_update(True)
+
+    async def tune(self, key: str, value: int) -> None:
+        """Міняє параметр із TUNE повз чергу запитань, щоб команда не дочекалася кінця друку."""
+        if self.printer.can_tune:
+            await self._send(self.printer.tune(key, value))
 
     async def cancel(self) -> None:
         """Скасовує друк, принтер сам вимикає нагрів."""

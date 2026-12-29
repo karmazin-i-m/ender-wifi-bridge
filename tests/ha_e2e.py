@@ -56,6 +56,7 @@ async def boot():
     block_async_io.enable = lambda: None  # другий запуск у тому самому процесі
     from custom_components.ender_wifi_bridge import client, coordinator
     client.DONE_WAIT, client.AWAY_WAIT, client.RECONNECT, coordinator.EVERY = 6, 3, (0.5, 0.5), 0.5
+    client.POLL = 2
     return hass
 
 
@@ -110,6 +111,26 @@ async def main():
     print(json.dumps(names, ensure_ascii=False, indent=1))
     check("кнопки недоступні без друку", {st(k, "button") for k in ("pause", "resume", "cancel_print")} == {"unavailable"})
     check("лічильники принтера", (st("printer_counter_starts"), st("printer_counter_time")) == ("10", "26"))
+    check("калібрування", await until(lambda: (st("z_offset"), st("e_steps"), st("linear_advance")) == ("-1.4", "98.4", "0.0")),
+          (st("z_offset"), st("e_steps"), st("linear_advance")))
+    check("прошивка без номера плати", await until(lambda: st("firmware") == "Marlin 2.1.4 MRiscoC") and S("firmware").attributes["built"] == "2026-12-27"
+          and "0000" not in str(S("firmware").attributes), S("firmware"))
+    tunes = ("nozzle_target", "bed_target", "speed", "flow")
+    tuned = lambda: [st(k, "number") for k in tunes]
+    sets = lambda: [c for c in printer.got if re.match(r"M(104|140|220|221) S", c)]
+
+    async def tune(key, value):
+        try:
+            await hass.services.async_call("number", "set_value", {"entity_id": f"number.printer_{key}", "value": value}, blocking=True)
+        except Exception as err:
+            return type(err).__name__
+
+    async def refuses(name):
+        errors = [await tune(k, v) for k, v in zip(tunes, (225, 70, 90, 95))]
+        await asyncio.sleep(0.3)
+        check(f"не гріє й не міняє: {name}", tuned() == ["unavailable"] * 4 and not sets(), (tuned(), sets(), errors))
+
+    await refuses("без друку")
     press = lambda key: hass.services.async_call("button", "press", {"entity_id": f"button.printer_{key}"}, blocking=True)
 
     # спотворені рядки
@@ -124,13 +145,34 @@ async def main():
     check("друкує", await until(lambda: st("state") == "printing" and st("file") == "lamp"), (st("state"), st("file")))
     check("подія початку", await until(lambda: S("print", "event").attributes.get("event_type") == "started"))
     check("прогрес і час", st("progress") == "10" and st("time_left") not in (None, "unknown") and "T" in st("finishes_at"), (st("progress"), st("time_left"), st("finishes_at")))
+
+    # температура, швидкість, потік
+    check("параметри доступні", await until(lambda: tuned() == ["210", "60", "100", "100"]), tuned())
+    for key, value in (("nozzle_target", 275), ("nozzle_target", 150), ("bed_target", 120), ("speed", 300), ("flow", 50)):
+        check(f"поза межами: {key} {value}", await tune(key, value) == "ServiceValidationError" and not sets(), sets())
+    for key, value in zip(tunes, (225, 70, 90, 95)):
+        error = await tune(key, value)
+        check(f"змінено {key}", error is None and await until(lambda: st(key, "number") == str(value), 1), (error, tuned()))
+    check("рівно чотири команди", sets() == ["M104 S225", "M140 S70", "M220 S90", "M221 S95"], sets())
+    check("сенсор цілі теж", st("nozzle_target") == "225" and st("bed_target") == "70", (st("nozzle_target"), st("bed_target")))
+    printer.temps[0], printer.temps[2] = 225.0, 70.0
+    printer.speed, printer.z_offset, printer.advance = 80, -1.35, 0.05  # змінили на екрані принтера і у файлі
+    check("чужі зміни видно", await until(lambda: (st("speed", "number"), st("z_offset"), st("linear_advance")) == ("80", "-1.35", "0.05")),
+          (tuned(), st("z_offset"), st("linear_advance")))
+    printer.got = [c for c in printer.got if c not in sets()]
+
     printer.cooled = True
     await press("pause")
     check("пауза", await until(lambda: st("state") == "paused" and st("resume", "button") != "unavailable"), st("state"))
+    await refuses("на паузі")
     n = printer.got.count("M108")
     await press("resume")
     check("продовжує після другого запитання", await until(lambda: st("state") == "printing"), st("state"))
     check("рівно дві M108", printer.got.count("M108") - n == 2, printer.got[-8:])
+    await until(lambda: "unavailable" not in tuned())
+    printer.temps[1] = 0  # файл уже вимкнув нагрів, але ще друкує
+    await until(lambda: "unavailable" in tuned())
+    await refuses("у кінці файлу")
     await printer.finish(delay=2)
     check("завершено", await until(lambda: st("finished_prints") == "1" and st("state") == "idle"), (st("finished_prints"), st("state")))
     last = S("last_print")
@@ -140,14 +182,17 @@ async def main():
 
     # скасування: у журнал так, на телефон ні
     printer.start("cube.gcode")
-    await until(lambda: st("cancel_print", "button") != "unavailable")
+    await until(lambda: st("cancel_print", "button") != "unavailable" and "unavailable" not in tuned())
     await press("cancel_print")
     check("скасовано", await until(lambda: st("failed_prints") == "1"), st("failed_prints"))
     check("про скасування не сповіщає", len(printer.pushes) == 1)
+    printer.temps = [180.0, 0, 55.0, 0]
+    await until(lambda: st("nozzle_target") == "0")
+    await refuses("після скасування")
 
     # картка з репозиторію
     card, dashboard = ((ROOT / f"homeassistant/{n}.yaml").read_text() for n in ("card", "dashboard"))
-    used = [set(re.findall(r"(?:sensor|button|event)\.printer_\w+", text)) for text in (card, dashboard)]
+    used = [set(re.findall(r"(?:sensor|button|event|number)\.printer_\w+", text)) for text in (card, dashboard)]
     check("картка бере лише наявні сутності", used[0] <= set(names), used[0] - set(names))
     check("на дашборді є всі сутності", used[1] == set(names), used[1] ^ set(names))
     cards = [c for v in yaml.safe_load(dashboard)["views"] for s in v["sections"] for c in s["cards"]]
@@ -223,7 +268,8 @@ async def main():
     await hass.config_entries.async_remove(entry.entry_id)
     check("видалено разом із журналом", await until(lambda: not printer.sockets) and not list((CONFIG / ".storage").glob(DOMAIN + "*")))
     check("принтеру надіслано лише дозволене", set(c for c in printer.got if not c.startswith("M118")) ==
-          {"M155 S2", "M27 S3", "M105", "M27", "M31", "M27 C", "M78", "M25", "M108", "M524"}, set(printer.got))
+          {"M155 S2", "M27 S3", "M105", "M27", "M31", "M27 C", "M78", "M25", "M108", "M524",
+           "M220", "M221", "M851", "M92", "M900", "M115"}, set(printer.got))
     await hass.async_stop(force=True)
     await printer.off()
     ours = [r for r in records if DOMAIN in r and "not been tested" not in r]

@@ -105,6 +105,20 @@
         }
       }
     },
+    "number": {
+      "nozzle_target": {
+        "name": "Nozzle target"
+      },
+      "bed_target": {
+        "name": "Bed target"
+      },
+      "speed": {
+        "name": "Speed"
+      },
+      "flow": {
+        "name": "Flow"
+      }
+    },
     "sensor": {
       "state": {
         "name": "State",
@@ -171,6 +185,23 @@
       },
       "counter_time": {
         "name": "Printer counter: time"
+      },
+      "z_offset": {
+        "name": "Z offset"
+      },
+      "e_steps": {
+        "name": "E-steps"
+      },
+      "linear_advance": {
+        "name": "Linear Advance"
+      },
+      "firmware": {
+        "name": "Firmware",
+        "state_attributes": {
+          "built": {
+            "name": "Built"
+          }
+        }
       }
     }
   }

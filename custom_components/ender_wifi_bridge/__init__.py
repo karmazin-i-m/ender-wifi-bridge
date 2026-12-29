@@ -7,7 +7,7 @@ from homeassistant.core import HomeAssistant
 
 from .coordinator import Bridge, BridgeConfigEntry, journal_store
 
-PLATFORMS = [Platform.BUTTON, Platform.EVENT, Platform.SENSOR]
+PLATFORMS = [Platform.BUTTON, Platform.EVENT, Platform.NUMBER, Platform.SENSOR]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: BridgeConfigEntry) -> bool:
